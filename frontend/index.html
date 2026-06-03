@@ -1,0 +1,1092 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>豆瓣电影数据分析系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0b0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a1f2e;
+            --bg-card-hover: #1f2537;
+            --bg-elevated: #1e2438;
+            --border-subtle: rgba(255,255,255,0.06);
+            --border-accent: rgba(99,102,241,0.3);
+            --text-primary: #f1f3f5;
+            --text-secondary: #9ca3af;
+            --text-muted: #6b7280;
+            --accent-1: #6366f1;
+            --accent-2: #8b5cf6;
+            --accent-3: #a855f7;
+            --rating-gold: #f59e0b;
+            --rating-hot: #ef4444;
+            --gradient-main: linear-gradient(135deg,#6366f1,#8b5cf6,#a855f7);
+            --gradient-warm: linear-gradient(135deg,#f59e0b,#ef4444);
+            --gradient-card: linear-gradient(145deg,#1a1f2e,#131826);
+            --shadow-card: 0 4px 24px rgba(0,0,0,0.3);
+            --shadow-elevated: 0 8px 40px rgba(0,0,0,0.5);
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 14px;
+            --radius-xl: 18px;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        ::-webkit-scrollbar { width:6px; }
+        ::-webkit-scrollbar-track { background:transparent; }
+        ::-webkit-scrollbar-thumb { background:rgba(99,102,241,0.3); border-radius:3px; }
+        ::-webkit-scrollbar-thumb:hover { background:rgba(99,102,241,0.5); }
+
+        body {
+            font-family:'Inter','Microsoft YaHei',-apple-system,BlinkMacSystemFont,sans-serif;
+            background:var(--bg-primary);
+            background-image:
+                radial-gradient(ellipse 80% 50% at 50% -10%,rgba(99,102,241,0.08) 0%,transparent 60%),
+                radial-gradient(ellipse 60% 40% at 80% 90%,rgba(139,92,246,0.06) 0%,transparent 50%),
+                radial-gradient(ellipse 50% 30% at 20% 80%,rgba(168,85,247,0.04) 0%,transparent 50%);
+            min-height:100vh;
+            padding:24px;
+            color:var(--text-primary);
+        }
+
+        .container { max-width:1280px; margin:0 auto; animation:fadeIn 0.6s ease-out; }
+
+        @keyframes fadeIn {
+            from { opacity:0; transform:translateY(12px); }
+            to { opacity:1; transform:translateY(0); }
+        }
+        @keyframes slideUp {
+            from { opacity:0; transform:translateY(20px); }
+            to { opacity:1; transform:translateY(0); }
+        }
+        @keyframes shimmer {
+            0% { background-position:-200% 0; }
+            100% { background-position:200% 0; }
+        }
+
+        .header {
+            background:var(--gradient-card);
+            border:1px solid var(--border-subtle);
+            border-radius:var(--radius-xl);
+            padding:28px 36px;
+            margin-bottom:24px;
+            box-shadow:var(--shadow-card);
+            position:relative;
+            overflow:hidden;
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            flex-wrap:wrap;
+            gap:16px;
+        }
+        .header::before {
+            content:'';
+            position:absolute;
+            top:0; left:0; right:0;
+            height:2px;
+            background:var(--gradient-main);
+            border-radius:var(--radius-xl) var(--radius-xl) 0 0;
+        }
+        .header-left h1 {
+            font-size:26px;
+            font-weight:800;
+            background:var(--gradient-main);
+            -webkit-background-clip:text;
+            -webkit-text-fill-color:transparent;
+            background-clip:text;
+            letter-spacing:-0.5px;
+        }
+        .header-left p {
+            color:var(--text-secondary);
+            font-size:13px;
+            font-weight:400;
+            margin-top:4px;
+        }
+        .header-right {
+            display:flex;
+            align-items:center;
+            gap:16px;
+            flex-wrap:wrap;
+        }
+        .status {
+            display:inline-block;
+            padding:6px 14px;
+            border-radius:20px;
+            font-size:12px;
+            font-weight:500;
+        }
+        .status.online {
+            background:rgba(34,197,94,0.15);
+            color:#22c55e;
+            border:1px solid rgba(34,197,94,0.2);
+        }
+        .status.offline {
+            background:rgba(239,68,68,0.15);
+            color:#ef4444;
+            border:1px solid rgba(239,68,68,0.2);
+        }
+        #userInfo { font-size:13px; color:var(--text-secondary); }
+        #userInfo a { color:var(--accent-1); text-decoration:none; font-weight:500; }
+        #userInfo a:hover { text-decoration:underline; }
+
+        .tabs {
+            display:flex;
+            gap:8px;
+            margin-bottom:24px;
+            flex-wrap:wrap;
+        }
+        .tab {
+            background:var(--bg-card);
+            border:1px solid var(--border-subtle);
+            padding:10px 24px;
+            border-radius:var(--radius-md);
+            cursor:pointer;
+            font-size:14px;
+            font-weight:500;
+            transition:all 0.25s ease;
+            color:var(--text-secondary);
+            font-family:inherit;
+        }
+        .tab:hover {
+            background:var(--bg-card-hover);
+            color:var(--text-primary);
+            border-color:var(--border-accent);
+            transform:translateY(-1px);
+        }
+        .tab.active {
+            background:var(--gradient-main);
+            color:white;
+            border-color:transparent;
+            box-shadow:0 4px 16px rgba(99,102,241,0.3);
+        }
+
+        .content {
+            background:var(--bg-card);
+            border:1px solid var(--border-subtle);
+            border-radius:var(--radius-xl);
+            padding:32px;
+            box-shadow:var(--shadow-card);
+            min-height:400px;
+            animation:slideUp 0.4s ease-out;
+        }
+        .content h2 {
+            font-size:20px;
+            font-weight:700;
+            margin-bottom:20px;
+            color:var(--text-primary);
+            display:flex;
+            align-items:center;
+            gap:8px;
+        }
+        .panel { display:none; }
+        .panel.active { display:block; animation:slideUp 0.35s ease-out; }
+
+        .movies-grid {
+            display:grid;
+            grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+            gap:16px;
+        }
+
+        .movie-card {
+            background:var(--bg-elevated);
+            border:1px solid var(--border-subtle);
+            border-radius:var(--radius-lg);
+            padding:20px;
+            cursor:pointer;
+            transition:all 0.3s cubic-bezier(0.4,0,0.2,1);
+            position:relative;
+            overflow:hidden;
+        }
+        .movie-card::before {
+            content:'';
+            position:absolute;
+            top:0; left:0;
+            width:100%; height:3px;
+            background:var(--gradient-main);
+            opacity:0;
+            transition:opacity 0.3s ease;
+        }
+        .movie-card:hover {
+            transform:translateY(-4px);
+            border-color:var(--border-accent);
+            box-shadow:0 8px 32px rgba(99,102,241,0.15);
+        }
+        .movie-card:hover::before { opacity:1; }
+
+        .movie-title {
+            font-size:16px;
+            font-weight:600;
+            color:var(--text-primary);
+            margin-bottom:8px;
+            line-height:1.4;
+            display:-webkit-box;
+            -webkit-line-clamp:2;
+            -webkit-box-orient:vertical;
+            overflow:hidden;
+        }
+        .movie-rating {
+            color:var(--rating-gold);
+            font-size:15px;
+            font-weight:600;
+            margin-bottom:6px;
+        }
+        .movie-year {
+            color:var(--text-muted);
+            font-size:13px;
+        }
+        .movie-category {
+            font-size:12px;
+            color:var(--accent-1);
+            margin-top:6px;
+            display:inline-block;
+            padding:2px 10px;
+            background:rgba(99,102,241,0.1);
+            border-radius:20px;
+        }
+        .favorite-btn {
+            background:linear-gradient(135deg,#ef4444,#f97316);
+            color:white;
+            border:none;
+            padding:6px 14px;
+            border-radius:var(--radius-sm);
+            cursor:pointer;
+            margin-top:12px;
+            font-size:12px;
+            font-weight:500;
+            transition:all 0.2s ease;
+            font-family:inherit;
+        }
+        .favorite-btn:hover {
+            opacity:0.9;
+            transform:scale(1.03);
+            box-shadow:0 4px 12px rgba(239,68,68,0.3);
+        }
+
+        .category-bar {
+            margin-bottom:20px;
+            padding:14px 16px;
+            background:var(--bg-elevated);
+            border:1px solid var(--border-subtle);
+            border-radius:var(--radius-md);
+            display:flex;
+            flex-wrap:wrap;
+            align-items:center;
+            gap:8px;
+        }
+        .category-bar-label {
+            font-weight:600;
+            font-size:13px;
+            color:var(--text-secondary);
+            margin-right:4px;
+        }
+        .category-btn {
+            padding:4px 14px;
+            border:1px solid var(--border-subtle);
+            border-radius:20px;
+            cursor:pointer;
+            background:var(--bg-card);
+            color:var(--text-secondary);
+            font-size:12px;
+            font-weight:500;
+            transition:all 0.2s ease;
+            font-family:inherit;
+        }
+        .category-btn:hover {
+            border-color:var(--border-accent);
+            color:var(--text-primary);
+        }
+        .category-btn.active {
+            background:var(--gradient-main);
+            color:white;
+            border-color:transparent;
+        }
+
+        .form-group { margin-bottom:20px; }
+        .form-group label {
+            display:block;
+            margin-bottom:8px;
+            color:var(--text-secondary);
+            font-weight:500;
+            font-size:14px;
+        }
+        .form-group input {
+            width:100%;
+            max-width:420px;
+            padding:12px 16px;
+            background:var(--bg-elevated);
+            border:1px solid var(--border-subtle);
+            border-radius:var(--radius-md);
+            font-size:14px;
+            color:var(--text-primary);
+            font-family:inherit;
+            transition:border-color 0.2s ease;
+            outline:none;
+        }
+        .form-group input:focus {
+            border-color:var(--accent-1);
+            box-shadow:0 0 0 3px rgba(99,102,241,0.15);
+        }
+        .form-group input::placeholder { color:var(--text-muted); }
+
+        .btn {
+            background:var(--gradient-main);
+            color:white;
+            border:none;
+            padding:11px 28px;
+            border-radius:var(--radius-md);
+            cursor:pointer;
+            font-size:14px;
+            font-weight:600;
+            transition:all 0.2s ease;
+            font-family:inherit;
+            box-shadow:0 4px 14px rgba(99,102,241,0.25);
+        }
+        .btn:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(99,102,241,0.35); }
+        .btn:active { transform:translateY(0); }
+        .btn-secondary {
+            background:var(--bg-elevated);
+            color:var(--text-secondary);
+            box-shadow:none;
+            border:1px solid var(--border-subtle);
+        }
+        .btn-secondary:hover {
+            background:var(--bg-card-hover);
+            color:var(--text-primary);
+            box-shadow:none;
+        }
+
+        .message {
+            padding:12px 16px;
+            border-radius:var(--radius-md);
+            margin-bottom:20px;
+            font-size:14px;
+            font-weight:500;
+        }
+        .message.success {
+            background:rgba(34,197,94,0.12);
+            color:#22c55e;
+            border:1px solid rgba(34,197,94,0.2);
+        }
+        .message.error {
+            background:rgba(239,68,68,0.12);
+            color:#ef4444;
+            border:1px solid rgba(239,68,68,0.2);
+        }
+
+        .stats-grid {
+            display:grid;
+            grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
+            gap:16px;
+            margin-bottom:28px;
+        }
+        .stat-card {
+            background:var(--bg-elevated);
+            border:1px solid var(--border-subtle);
+            padding:24px 16px;
+            border-radius:var(--radius-lg);
+            text-align:center;
+            transition:all 0.3s ease;
+        }
+        .stat-card:hover {
+            transform:translateY(-2px);
+            border-color:var(--border-accent);
+            box-shadow:0 4px 20px rgba(99,102,241,0.1);
+        }
+        .stat-number {
+            font-size:32px;
+            font-weight:800;
+            background:var(--gradient-main);
+            -webkit-background-clip:text;
+            -webkit-text-fill-color:transparent;
+            background-clip:text;
+            margin-bottom:6px;
+        }
+        .stat-label {
+            font-size:13px;
+            color:var(--text-secondary);
+            font-weight:500;
+        }
+        .stat-card.warm .stat-number {
+            background:var(--gradient-warm);
+            -webkit-background-clip:text;
+            -webkit-text-fill-color:transparent;
+            background-clip:text;
+        }
+
+        .chart-container {
+            margin-top:28px;
+            padding:24px;
+            background:var(--bg-elevated);
+            border:1px solid var(--border-subtle);
+            border-radius:var(--radius-lg);
+        }
+        .chart-container h3 {
+            margin-bottom:20px;
+            font-size:16px;
+            font-weight:600;
+            color:var(--text-primary);
+        }
+        canvas { max-height:300px; }
+
+        .loading {
+            text-align:center;
+            padding:48px 20px;
+            color:var(--text-muted);
+            font-size:14px;
+        }
+        .loading::after {
+            content:'';
+            display:block;
+            width:28px;
+            height:28px;
+            margin:12px auto 0;
+            border:3px solid var(--border-subtle);
+            border-top-color:var(--accent-1);
+            border-radius:50%;
+            animation:spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform:rotate(360deg); } }
+
+        .token-info {
+            background:var(--bg-elevated);
+            border:1px solid var(--border-subtle);
+            padding:12px 16px;
+            border-radius:var(--radius-md);
+            margin-top:16px;
+            font-size:12px;
+            color:var(--text-muted);
+            word-break:break-all;
+        }
+
+        .auth-actions {
+            display:flex;
+            gap:10px;
+            flex-wrap:wrap;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position:fixed;
+            top:0; left:0;
+            width:100%; height:100%;
+            background:rgba(0,0,0,0.7);
+            backdrop-filter:blur(8px);
+            -webkit-backdrop-filter:blur(8px);
+            z-index:1000;
+            justify-content:center;
+            align-items:center;
+            animation:fadeIn 0.2s ease-out;
+        }
+        .modal-box {
+            background:var(--bg-card);
+            border:1px solid var(--border-subtle);
+            max-width:600px;
+            width:90%;
+            border-radius:var(--radius-xl);
+            padding:32px;
+            max-height:85%;
+            overflow-y:auto;
+            box-shadow:var(--shadow-elevated);
+            animation:slideUp 0.3s ease-out;
+        }
+        .modal-header {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-bottom:24px;
+            padding-bottom:16px;
+            border-bottom:1px solid var(--border-subtle);
+        }
+        .modal-header h2 {
+            font-size:20px;
+            font-weight:700;
+            color:var(--text-primary);
+            margin:0;
+        }
+        .modal-close {
+            background:none;
+            border:none;
+            font-size:24px;
+            cursor:pointer;
+            color:var(--text-muted);
+            transition:color 0.2s;
+            width:36px; height:36px;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            border-radius:var(--radius-sm);
+        }
+        .modal-close:hover { color:var(--text-primary); background:var(--bg-elevated); }
+
+        .detail-item {
+            margin-bottom:12px;
+            padding:12px 16px;
+            background:var(--bg-elevated);
+            background:var(--bg-elevated);
+            border:1px solid var(--border-subtle);
+            border-radius:var(--radius-md);
+        }
+        .detail-label {
+            font-weight:600;
+            color:var(--accent-1);
+            margin-right:8px;
+            font-size:13px;
+        }
+        .detail-value { color:var(--text-primary); font-size:14px; }
+
+        .modal-favorite-btn {
+            background:linear-gradient(135deg,#ef4444,#f97316);
+            color:white;
+            border:none;
+            padding:12px 24px;
+            border-radius:var(--radius-md);
+            cursor:pointer;
+            font-size:15px;
+            font-weight:600;
+            margin-top:20px;
+            width:100%;
+            transition:all 0.2s ease;
+            font-family:inherit;
+        }
+        .modal-favorite-btn:hover { opacity:0.9; transform:translateY(-1px); }
+
+        .douban-link {
+            display:inline-flex;
+            align-items:center;
+            gap:6px;
+            background:rgba(0,181,29,0.15);
+            color:#22c55e;
+            text-decoration:none;
+            padding:10px 20px;
+            border-radius:var(--radius-md);
+            margin-top:16px;
+            margin-right:10px;
+            font-size:14px;
+            font-weight:500;
+            transition:all 0.2s ease;
+            border:1px solid rgba(0,181,29,0.2);
+        }
+        .douban-link:hover { background:rgba(0,181,29,0.25); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <h1>豆瓣电影数据分析系统</h1>
+                <p>电影列表 · 收藏管理 · 数据统计 · 数据可视化</p>
+            </div>
+            <div class="header-right">
+                <div class="status online" id="apiStatus">API 已连接</div>
+                <div id="userInfo"></div>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="movies">电影列表</button>
+            <button class="tab" data-tab="favorites">我的收藏</button>
+            <button class="tab" data-tab="stats">数据统计</button>
+            <button class="tab" data-tab="auth">登录 / 注册</button>
+        </div>
+
+        <div class="content">
+            <div id="movies" class="panel active">
+                <h2>热门电影</h2>
+                <div class="category-bar">
+                    <span class="category-bar-label">分类筛选：</span>
+                    <button class="category-btn active" data-category="" onclick="filterMovies('')">全部</button>
+                    <div id="categoryList" style="display:inline-flex; flex-wrap:wrap; gap:5px;"></div>
+                </div>
+                <div id="moviesList" class="movies-grid">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+
+            <div id="favorites" class="panel">
+                <h2>我的收藏</h2>
+                <div id="favoritesList" class="movies-grid">
+                    <div class="loading">请先登录...</div>
+                </div>
+            </div>
+
+            <div id="stats" class="panel">
+                <h2>数据统计</h2>
+                <div id="statsInfo" class="stats-grid">
+                    <div class="loading">加载中...</div>
+                </div>
+                <div class="chart-container">
+                    <h3>评分分布图</h3>
+                    <canvas id="scoreChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <h3>电影年份分布 Top 10</h3>
+                    <canvas id="yearChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <h3>电影类型分布</h3>
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+
+            <div id="auth" class="panel">
+                <h2>用户认证</h2>
+                <div id="authMessage"></div>
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="username" placeholder="请输入用户名">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="password" placeholder="请输入密码">
+                </div>
+                <div class="auth-actions">
+                    <button class="btn" onclick="register()">注册</button>
+                    <button class="btn" onclick="login()">登录</button>
+                    <button class="btn btn-secondary" onclick="logout()">退出</button>
+                </div>
+                <div id="tokenDisplay" class="token-info" style="display:none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 电影详情模态框 -->
+    <div id="movieModal" class="modal-overlay" style="display:none;">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="modalTitle">电影详情</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div id="modalContent">
+                <div class="loading">加载中...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+        let authToken = localStorage.getItem('token') || '';
+        let scoreChart = null;
+        let yearChart = null;
+        let categoryChart = null;
+        let currentCategory = '';
+
+        if (authToken) {
+            document.getElementById('userInfo').innerHTML = '已登录 | <a href="#" onclick="logout()">退出</a>';
+        }
+
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                const tabName = tab.dataset.tab;
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+                document.getElementById(tabName).classList.add('active');
+                if (tabName === 'movies') loadMoviesWithCategory(currentCategory);
+                if (tabName === 'favorites') loadFavorites();
+                if (tabName === 'stats') loadStats();
+            });
+        });
+
+        async function loadCategories() {
+            try {
+                const response = await fetch(`${API_BASE}/movies/categories`);
+                const data = await response.json();
+                const categoryList = document.getElementById('categoryList');
+                if (data.categories && data.categories.length > 0) {
+                    categoryList.innerHTML = data.categories.map(cat => `
+                        <button class="category-btn" data-category="${cat.name}" onclick="filterMovies('${cat.name}')">
+                            ${cat.name} (${cat.count})
+                        </button>
+                    `).join('');
+                } else {
+                    categoryList.innerHTML = '<span style="color:var(--text-muted);">暂无分类数据</span>';
+                }
+            } catch (error) {
+                console.error('加载分类失败:', error);
+            }
+        }
+
+        async function filterMovies(category) {
+            currentCategory = category;
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                const btnCat = btn.getAttribute('data-category');
+                if ((category === '' && !btnCat) || btnCat === category) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+            await loadMoviesWithCategory(category);
+        }
+
+        async function loadMoviesWithCategory(category) {
+            const moviesList = document.getElementById('moviesList');
+            moviesList.innerHTML = '<div class="loading">加载中...</div>';
+            try {
+                let url = `${API_BASE}/movies/`;
+                if (category) {
+                    url = `${API_BASE}/movies/?category=${encodeURIComponent(category)}`;
+                }
+                const response = await fetch(url);
+                const data = await response.json();
+                if (data.movies && data.movies.length > 0) {
+                    moviesList.innerHTML = data.movies.map(movie => `
+                        <div class="movie-card" onclick="showMovieDetail(${movie.id})">
+                            <div class="movie-title">${escapeHtml(movie.title) || '电影名称'}</div>
+                            <div class="movie-rating">${movie.rating || '暂无评分'} 分</div>
+                            <div class="movie-year">${movie.year || '未知年份'}</div>
+                            <span class="movie-category">${escapeHtml(movie.category) || '未分类'}</span>
+                            ${authToken ? `<button class="favorite-btn" onclick="event.stopPropagation(); addFavorite(${movie.id})">收藏</button>` : ''}
+                        </div>
+                    `).join('');
+                } else {
+                    moviesList.innerHTML = `<div class="loading">暂无${category ? category + '分类下的' : ''}电影数据</div>`;
+                }
+            } catch (error) {
+                moviesList.innerHTML = '<div class="loading">加载失败，请检查后端服务</div>';
+            }
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function loadFavorites() {
+            if (!authToken) {
+                document.getElementById('favoritesList').innerHTML = '<div class="loading">请先登录后查看收藏</div>';
+                return;
+            }
+            try {
+                const response = await fetch(`${API_BASE}/favorites/`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                const data = await response.json();
+                const favoritesList = document.getElementById('favoritesList');
+                if (data.favorites && data.favorites.length > 0) {
+                    favoritesList.innerHTML = data.favorites.map(fav => `
+                        <div class="movie-card" onclick="showMovieDetail(${fav.id})">
+                            <div class="movie-title">${escapeHtml(fav.title) || '电影名称'}</div>
+                            <div class="movie-rating">${fav.rating || '暂无评分'} 分</div>
+                            <div class="movie-year">${fav.year || '未知年份'}</div>
+                            <span class="movie-category">${escapeHtml(fav.category) || '未分类'}</span>
+                            <button class="favorite-btn" onclick="event.stopPropagation(); removeFavorite(${fav.id})">取消收藏</button>
+                        </div>
+                    `).join('');
+                } else {
+                    favoritesList.innerHTML = '<div class="loading">暂无收藏，去电影列表添加吧</div>';
+                }
+            } catch (error) {
+                document.getElementById('favoritesList').innerHTML = '<div class="loading">加载失败</div>';
+            }
+        }
+
+        async function removeFavorite(movieId) {
+            if (!authToken) {
+                showMessage('请先登录', 'error');
+                return;
+            }
+            try {
+                const response = await fetch(`${API_BASE}/favorites/${movieId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                const data = await response.json();
+                showMessage(data.message || '取消收藏成功！', 'success');
+                loadFavorites();
+            } catch (error) {
+                showMessage('取消收藏失败', 'error');
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/stats/`);
+                const data = await response.json();
+                const statsInfo = document.getElementById('statsInfo');
+                if (!data.error) {
+                    statsInfo.innerHTML = `
+                        <div class="stat-card"><div class="stat-number">${data.total_movies || 0}</div><div class="stat-label">电影总数</div></div>
+                        <div class="stat-card"><div class="stat-number">${data.high_score_movies || 0}</div><div class="stat-label">高分电影(&ge;8.0)</div></div>
+                        <div class="stat-card"><div class="stat-number">${data.recent_movies || 0}</div><div class="stat-label">近期电影(2000年后)</div></div>
+                        <div class="stat-card"><div class="stat-number">${data.avg_score || 0}</div><div class="stat-label">平均评分</div></div>
+                        <div class="stat-card"><div class="stat-number">${data.total_users || 0}</div><div class="stat-label">注册用户</div></div>
+                        <div class="stat-card"><div class="stat-number">${data.total_favorites || 0}</div><div class="stat-label">收藏总数</div></div>
+                    `;
+                    if (data.top_movie && data.top_movie.title !== "无") {
+                        const topMovieDiv = document.createElement('div');
+                        topMovieDiv.className = 'stat-card warm';
+                        topMovieDiv.innerHTML = `<div class="stat-number">${data.top_movie.score}</div><div class="stat-label">最高分电影: ${data.top_movie.title}</div>`;
+                        statsInfo.appendChild(topMovieDiv);
+                    }
+                    if (data.score_distribution) createScoreChart(data.score_distribution);
+                    if (data.category_distribution) createCategoryChart(data.category_distribution);
+                    loadYearlyStats();
+                } else {
+                    statsInfo.innerHTML = '<div class="loading">加载失败: ' + data.error + '</div>';
+                }
+            } catch (error) {
+                document.getElementById('statsInfo').innerHTML = '<div class="loading">加载失败，请检查后端服务</div>';
+            }
+        }
+
+        function createScoreChart(distribution) {
+            const ctx = document.getElementById('scoreChart').getContext('2d');
+            if (scoreChart) scoreChart.destroy();
+
+            const labels = Object.keys(distribution);
+            const values = Object.values(distribution);
+            const gradient = ctx.createLinearGradient(0,0,0,300);
+            gradient.addColorStop(0,'rgba(99,102,241,0.6)');
+            gradient.addColorStop(1,'rgba(139,92,246,0.1)');
+
+            scoreChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '电影数量',
+                        data: values,
+                        backgroundColor: 'rgba(99,102,241,0.7)',
+                        borderColor: 'rgba(99,102,241,1)',
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        barPercentage: 0.6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { labels: { color: '#9ca3af', font: { family:'Inter' } } }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color:'rgba(255,255,255,0.05)' }, ticks: { color:'#6b7280' } },
+                        x: { grid: { display:false }, ticks: { color:'#6b7280' } }
+                    }
+                }
+            });
+        }
+
+        function createCategoryChart(distribution) {
+            const ctx = document.getElementById('categoryChart').getContext('2d');
+            if (categoryChart) categoryChart.destroy();
+
+            const colors = [
+                'rgba(99,102,241,0.8)','rgba(239,68,68,0.8)','rgba(245,158,11,0.8)',
+                'rgba(34,197,94,0.8)','rgba(236,72,153,0.8)','rgba(59,130,246,0.8)',
+                'rgba(168,85,247,0.8)','rgba(249,115,22,0.8)'
+            ];
+
+            const labels = Object.keys(distribution);
+            const data = Object.values(distribution);
+
+            const total = data.reduce((a,b) => a+b, 0);
+
+            categoryChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors.slice(0, labels.length),
+                        borderColor: '#1a1f2e',
+                        borderWidth: 3,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '55%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { color: '#9ca3af', font: { size:12, family:'Inter' }, boxWidth:14, padding:12 }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e2438',
+                            titleColor: '#f1f3f5',
+                            bodyColor: '#9ca3af',
+                            borderColor: 'rgba(255,255,255,0.06)',
+                            borderWidth: 1,
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function(context) {
+                                    const value = context.parsed || 0;
+                                    const percent = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                    return `${context.label}: ${value} 部 (${percent}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function loadYearlyStats() {
+            try {
+                const response = await fetch(`${API_BASE}/stats/by-year`);
+                const data = await response.json();
+                if (data.data && data.data.length > 0) createYearChart(data.data.slice(0, 10));
+            } catch (error) { console.error('加载年份数据失败:', error); }
+        }
+
+        function createYearChart(yearlyData) {
+            const ctx = document.getElementById('yearChart').getContext('2d');
+            if (yearChart) yearChart.destroy();
+
+            const gradient = ctx.createLinearGradient(0,0,0,300);
+            gradient.addColorStop(0,'rgba(99,102,241,0.3)');
+            gradient.addColorStop(1,'rgba(99,102,241,0.02)');
+
+            yearChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: yearlyData.map(item => item.year),
+                    datasets: [{
+                        label: '电影数量',
+                        data: yearlyData.map(item => item.count),
+                        borderColor: '#6366f1',
+                        backgroundColor: gradient,
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#6366f1',
+                        pointBorderColor: '#1a1f2e',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { labels: { color: '#9ca3af', font: { family:'Inter' } } }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color:'rgba(255,255,255,0.05)' }, ticks: { color:'#6b7280' } },
+                        x: { grid: { display:false }, ticks: { color:'#6b7280' } }
+                    }
+                }
+            });
+        }
+
+        async function register() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            if (!username || !password) { showMessage('请填写用户名和密码', 'error'); return; }
+            try {
+                const response = await fetch(`${API_BASE}/auth/register`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username,password}) });
+                const data = await response.json();
+                showMessage(data.message || '注册成功！请登录', 'success');
+            } catch (error) { showMessage('注册失败', 'error'); }
+        }
+
+        async function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            if (!username || !password) { showMessage('请填写用户名和密码', 'error'); return; }
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username,password}) });
+                const data = await response.json();
+                if (data.token) {
+                    authToken = data.token;
+                    localStorage.setItem('token', authToken);
+                    showMessage('登录成功！', 'success');
+                    document.getElementById('userInfo').innerHTML = `欢迎, ${username} | <a href="#" onclick="logout()">退出</a>`;
+                    document.getElementById('tokenDisplay').style.display = 'block';
+                    document.getElementById('tokenDisplay').innerHTML = `Token: ${authToken.substring(0, 50)}...`;
+                } else {
+                    showMessage('登录失败：' + (data.message || '用户名或密码错误'), 'error');
+                }
+            } catch (error) { showMessage('登录失败', 'error'); }
+        }
+
+        function logout() {
+            authToken = '';
+            localStorage.removeItem('token');
+            document.getElementById('userInfo').innerHTML = '';
+            document.getElementById('tokenDisplay').style.display = 'none';
+            showMessage('已退出登录', 'success');
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+        }
+
+        async function addFavorite(movieId) {
+            if (!authToken) { showMessage('请先登录', 'error'); return; }
+            try {
+                const response = await fetch(`${API_BASE}/favorites/${movieId}`, { method:'POST', headers:{'Authorization':`Bearer ${authToken}`} });
+                const data = await response.json();
+                showMessage(data.message || '收藏成功！', 'success');
+            } catch (error) { showMessage('收藏失败', 'error'); }
+        }
+
+        function showMessage(msg, type) {
+            const messageDiv = document.getElementById('authMessage');
+            messageDiv.innerHTML = `<div class="message ${type}">${msg}</div>`;
+            setTimeout(() => { messageDiv.innerHTML = ''; }, 3000);
+        }
+
+        async function showMovieDetail(movieId) {
+            const modal = document.getElementById('movieModal');
+            modal.style.display = 'flex';
+            const modalContent = document.getElementById('modalContent');
+            modalContent.innerHTML = '<div class="loading">加载中...</div>';
+            try {
+                const response = await fetch(`${API_BASE}/movies/${movieId}`);
+                const data = await response.json();
+                if (data.error) {
+                    modalContent.innerHTML = `<div class="loading">${data.error}</div>`;
+                } else {
+                    let doubanUrl = data.douban_id ? `https://movie.douban.com/subject/${data.douban_id}/` : `https://search.douban.com/movie/subject_search?search_text=${encodeURIComponent(data.title)}`;
+                    modalContent.innerHTML = `
+                        <div class="detail-item"><span class="detail-label">电影名称：</span><span class="detail-value">${escapeHtml(data.title) || '未知'}</span></div>
+                        <div class="detail-item"><span class="detail-label">评分：</span><span class="detail-value">${data.rating || '暂无'} 分</span></div>
+                        <div class="detail-item"><span class="detail-label">年份：</span><span class="detail-value">${data.year || '未知'}</span></div>
+                        <div class="detail-item"><span class="detail-label">导演：</span><span class="detail-value">${escapeHtml(data.director) || '未知'}</span></div>
+                        ${data.actors ? `<div class="detail-item"><span class="detail-label">主演：</span><span class="detail-value">${escapeHtml(data.actors)}</span></div>` : ''}
+                        ${data.summary ? `<div class="detail-item"><span class="detail-label">简介：</span><span class="detail-value">${escapeHtml(data.summary.substring(0, 200))}${data.summary.length > 200 ? '...' : ''}</span></div>` : ''}
+                        ${data.category ? `<div class="detail-item"><span class="detail-label">类型：</span><span class="detail-value">${escapeHtml(data.category)}</span></div>` : ''}
+                    `;
+                    const doubanLink = document.createElement('a');
+                    doubanLink.href = doubanUrl;
+                    doubanLink.target = '_blank';
+                    doubanLink.className = 'douban-link';
+                    doubanLink.innerHTML = '去豆瓣查看详情';
+                    modalContent.appendChild(doubanLink);
+                    if (authToken) {
+                        const favoriteBtn = document.createElement('button');
+                        favoriteBtn.className = 'modal-favorite-btn';
+                        favoriteBtn.innerHTML = '收藏这部电影';
+                        favoriteBtn.onclick = () => addFavorite(movieId);
+                        modalContent.appendChild(favoriteBtn);
+                    }
+                }
+            } catch (error) {
+                modalContent.innerHTML = '<div class="loading">加载失败，请稍后重试</div>';
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('movieModal').style.display = 'none';
+        }
+
+        document.getElementById('movieModal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        loadCategories();
+        loadMoviesWithCategory('');
+        fetch(`${API_BASE}/test`).catch(() => {
+            document.getElementById('apiStatus').innerHTML = 'API 连接失败';
+            document.getElementById('apiStatus').className = 'status offline';
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+
+services:
+
+  mysql:
+    image: mysql:8
+    container_name: moviehub_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_DATABASE: moviehub
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./mysql/moviehub.sql:/docker-entrypoint-initdb.d/init.sql
+      - mysql-data:/var/lib/mysql
+    healthcheck:  # 添加健康检查
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p123456"]
+      timeout: 20s
+      retries: 10
+
+  redis:
+    image: redis:alpine
+    container_name: moviehub_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      timeout: 20s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: moviehub_backend
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=mysql+pymysql://root:123456@mysql:3306/moviehub
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=your-production-secret-key
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backend:/app  # 方便开发时热重载
+
+  frontend:
+    build: ./frontend
+    container_name: moviehub_frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql-data:
